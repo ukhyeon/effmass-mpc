@@ -16,7 +16,6 @@
 !/demo/main/figs/fig_effect_readme.png
 !/demo/main/figs/fig_eta_time_1.png
 !/demo/main/figs/fig_paths_top_1.png
-!/demo/main/figs/fig_poses_3.png
 !/demo/main/media/
 /demo/main/media/*
 !/demo/main/media/compare_1_side.mp4
@@ -35,7 +34,7 @@
 !/demo/stop/figs/
 /demo/stop/figs/*
 !/demo/stop/figs/fig_gap_time_final.png
-!/demo/stop/figs/fig_stop_mass_map.png
+!/demo/stop/figs/fig_stop_bars.png
 !/demo/stop/figs/fig_top_final.png
 !/demo/stop/gap_series.csv
 !/demo/stop/media/
@@ -459,3 +458,5 @@ fft_numbers.json
 /media/v2_gain_knob.mp4
 /media/v2_main.gif
 /media/v2_main.mp4
+/demo/main/figs/fig_poses_3.png
+/demo/stop/figs/fig_stop_mass_map.png
