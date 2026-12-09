@@ -1,0 +1,54 @@
+{
+ "note": "Effective mass m_h_iso [kg] per body region from ISO/TS 15066:2016 (Robots and robotic devices - Collaborative robots), Annex A, effective masses of the body model (check the table number against your copy of the standard). Only the regions and the field read by goal1/scripts/g1_meff_gpu.py (iso_mass_19) are kept; feet use the lower-leg value (ISO_ASSUMED). The shoulder value is replaced by goal1/data/iso_ref_override.json when rp2_mpc_rt.py runs with --human-shoulder 1.",
+ "head": {
+  "m_h_iso": 4.4
+ },
+ "neck": {
+  "m_h_iso": 1.2
+ },
+ "left_shoulder": {
+  "m_h_iso": 40.0
+ },
+ "right_shoulder": {
+  "m_h_iso": 40.0
+ },
+ "chest": {
+  "m_h_iso": 40.0
+ },
+ "abdomen": {
+  "m_h_iso": 40.0
+ },
+ "pelvis": {
+  "m_h_iso": 40.0
+ },
+ "left_upper_arm": {
+  "m_h_iso": 3.0
+ },
+ "right_upper_arm": {
+  "m_h_iso": 3.0
+ },
+ "left_lower_arm": {
+  "m_h_iso": 2.0
+ },
+ "right_lower_arm": {
+  "m_h_iso": 2.0
+ },
+ "left_hand": {
+  "m_h_iso": 0.6
+ },
+ "right_hand": {
+  "m_h_iso": 0.6
+ },
+ "left_thigh": {
+  "m_h_iso": 75.0
+ },
+ "right_thigh": {
+  "m_h_iso": 75.0
+ },
+ "left_calf": {
+  "m_h_iso": 75.0
+ },
+ "right_calf": {
+  "m_h_iso": 75.0
+ }
+}

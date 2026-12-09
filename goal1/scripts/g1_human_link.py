@@ -1,3 +1,8 @@
+# Design memo (public repo, 2026-12)
+# Role: human input of the MPC: receives / replays the human inertia state (segment COM, velocity, inverse inertia,
+#   24 shapes) and fills the fixed GPU input tensors of g1_meff_gpu (optional Isaac display).
+# In/out: ROS topic /effmass/human_inertia_state or precomputed frames -> MeffInputs (GPU) per MPC step.
+# Why: the GPU inputs keep their addresses (CUDA graph), so new frames are copied in place, never reallocated.
 """g1_human_link.py — Isaac 쪽 HumanInertiaState 수신·표시·GPU 입력 공급 (1-2d). rclpy·effmass_msgs 가 import 가능해야 함 (EFFMASS_WS=1).
 
   HumanInertiaLink(node, transform_json, inputs, stage=None, display=("instancer",), shapes_viz=False)
@@ -111,7 +116,7 @@ class HumanInertiaLink:
 
     # ---------- 메인 스레드 ----------
     def _make_shapes(self, h, types):
-        from pxr import Gf, UsdGeom, Vt, Sdf
+        from pxr import Gf, UsdGeom, Vt
         self.shape_ops = []
         self.shape_idx = [i for i in range(len(h["rad"])) if float(h["rad"][i]) > 0]     # (v2) inactive padding shapes (radius 0) are not drawn
         for i in self.shape_idx:
@@ -262,14 +267,6 @@ class HumanInertiaLink:
             self.lines = (cur.CreatePointsAttr(), N)
         P = np.empty((2 * N, 3), np.float32); P[0::2] = starts; P[1::2] = ends
         self.lines[0].Set(Vt.Vec3fArray.FromNumpy(P))
-
-    @property
-    def dyn_rec(self):          # step2b 종료 기록과 같은 이름 (HumanInertiaState 수신)
-        return self.recv
-
-    @property
-    def upd_rec(self):
-        return self.upd
 
     @property
     def mesh_live_info(self):

@@ -1,151 +1,209 @@
-> **English summary.** Human-avoidance MPC (GPU MPPI, NVIDIA GPU MPC library) for a Franka FR3 in Isaac Sim: the clearance zone around each body part is thicker where the human's directional effective mass is large (**effective-mass avoidance**), compared with a zone of the same thickness in every direction (**uniform avoidance**).
-> In simulation, for a head-on fingertip, the minimum clearance grows from 8.1 to 15.5 cm and avoidance starts at 19.1 cm instead of 13.5 cm (median of 6 runs).
-> The real-robot setup is in [effmass-mpc-franka](https://github.com/ukhyeon/effmass-mpc-franka).
+effmass-mpc is a human-avoidance MPC that sets the thickness of the clearance zone around a person from the person's direction-dependent effective mass.
+In simulation, the robot's path bends 17.3 cm further around a person's elbow than with a uniform clearance (mean of 5 seeds).
+The real-robot setup and experiments are in [effmass-mpc-franka](https://github.com/ukhyeon/effmass-mpc-franka).
 
 # effmass-mpc: 유효질량으로 이격 구역을 바꾸는 사람 회피 MPC
 
-effmass-mpc는 사람의 방향별 유효질량으로 이격 구역의 두께를 바꾸는 사람 회피 MPC다. Isaac Sim의 Franka FR3에서 NVIDIA GPU MPC 라이브러리의 MPPI로 실행된다.
+effmass-mpc는 사람의 방향별 유효질량으로 이격 구역의 두께를 바꾸는 사람 회피 MPC다.
 
-[실물 저장소: effmass-mpc-franka](https://github.com/ukhyeon/effmass-mpc-franka) · [석사 연구: human-robot-safety-system](https://github.com/ukhyeon/human-robot-safety-system) · [이전 프로젝트: franka-depth-mppi](https://github.com/ukhyeon/franka-depth-mppi) · [상세 결과](analysis/field/README.md)
+[실물 저장소: effmass-mpc-franka](https://github.com/ukhyeon/effmass-mpc-franka) · [석사 연구: human-robot-safety-system](https://github.com/ukhyeon/human-robot-safety-system) · [이전 프로젝트: franka-depth-mppi](https://github.com/ukhyeon/franka-depth-mppi)
 
-![같은 녹화를 두 방식에 재생한 장면: 왼쪽 균일 회피, 오른쪽 유효질량 회피, 둘 다 위험 필드](analysis/field/media/field_motion1.gif)
+![메인 데모: 왼팔꿈치 옆을 지나가는 로봇](demo/main/media/main_demo.gif)
 
-*같은 녹화를 두 방식에 재생한 장면이다. 로봇이 편 팔의 손끝 정면을 지나간다. 왼쪽은 균일 회피, 오른쪽은 유효질량 회피다.*
+파랑은 균일 회피, 주황은 유효질량 회피, 회색 점선은 사람 없이 실행한 경로다(seed 0 한 번의 실행).
+유효질량 회피가 팔꿈치 쪽을 더 크게 비켜 지나가는 것을 보면 된다.
 
-사람 근처를 지나는 로봇은 보통 사람 몸 둘레에 모든 방향으로 같은 두께의 이격 구역을 두고 그 안에 들어가지 않는다(**균일 회피**, 비교 기준). **유효질량 회피**는 로봇이 부딪혔을 때 사람 몸이 받아내는 질량(방향별 유효질량)을 매 순간 계산한다. 무거운 방향(예: 뻗은 손끝 정면)은 이격 구역을 두껍게 두고 가벼운 방향(손 위, 팔 옆)은 균일 회피와 같은 두께로 둔다.
+로봇이 사람 옆을 지날 때 어디서 얼마나 떨어져야 하는지가 이 저장소의 문제다. 부딪혔을 때 사람 몸이 받는 질량은 부위와 방향에 따라 다르다. 그래서 이 질량이 큰 방향일수록 더 멀리 떨어져 지나가게 했다. 이 저장소에는 다음이 들어 있다.
 
-이 저장소에는 다음이 들어 있다.
-
-- **유효질량 비용 채널**: 이격 구역과 위험 필드를 GPU에서 계산한다(`goal1/scripts/g1_meff_gpu.py`).
-- **MPC 실행 노드**: Isaac Sim 안에서 MPPI를 실행하는 노드와 실행 스크립트다(`env_check/scripts/`).
-- **공개 예시 실행기와 결과**: 위험 필드를 켠 예시 실행기와 결과 표·그림·영상이다(`analysis/field/`).
+- **유효질량 회피 비용**: 로봇의 충돌 구마다 가장 가까운 사람 부위의 유효질량으로 이격 구역 두께를 정하고 GPU 커널 하나로 비용을 계산한다.
+- **실시간 MPC 프로그램**: 실물 로봇에 쓰는 60 Hz MPC 프로그램이다. 데모는 이 프로그램의 시뮬레이션용 사본으로 실행하며 MPC 계산은 같다.
+- **데모 실행 도구**: 메인 데모와 멈춤 데모를 공식 설정으로 실행하는 래퍼와 장면 파일이다.
+- **결과 재현 데이터**: 손끝 경로와 간격 시계열 csv, 그리고 README 표를 다시 내는 스크립트다.
 
 ## 1. 결과
 
-**정면 손끝: 최소 간격 8.1 → 15.5 cm, 회피 시작 거리 13.5 → 19.1 cm** (균일 → 유효질량, 6번 실행 중앙값). 회피 시작 거리는 로봇이 사람 비용 없는 길에서 벗어나기 시작할 때의 간격이다.
+**휜 높이**는 로봇 손끝 경로가 사람 없이 실행한 경로(seed 3개의 평균)에서 장면마다 정한 휘는 방향으로 가장 멀리 벗어난 거리다.
 
-| 예시 | 접근 방향 | 균일 회피 | 유효질량 회피 | 차이 |
-|---|---|---|---|---|
-| 편 팔 손끝 (실제 녹화) | 정면 | 8.1 | 15.5 | +7.4 |
-| 팔꿈치 (실제 녹화) | 정면 | 7.8 | 11.3 | +3.5 |
-| 손 위·팔 옆 (정지 자세 7장면) | 옆·위 | 4.5 – 10.3 | 8.5 – 11.9 | −0.3 ~ +4.0 |
-| 편 팔 손끝 / 팔꿈치, 실물 조건(d_base 0.10 m) | 정면 | 10.7 / 10.6 | 21.1 / 14.7 | +10.4 / +4.1 |
+MPC는 로봇을 공 61개(충돌 구)로, 사람 몸을 양 끝이 둥근 원기둥(캡슐)과 공으로 단순화해 거리를 계산한다. 이 README의 **간격**은 둘 사이의 가장 짧은 거리다. 충돌 구는 로봇 모양에 맞춘 공을 2 cm씩 키운 것이라, 로봇은 그만큼 여유를 두고 피한다.
 
-가장 가까운 간격(cm)의 중앙값이다. 실제 녹화는 방식마다 6회(seed 3개 × 출발 2곳), 정지 자세는 장면마다 3회 실행했다. 두 방식 모두 같은 위험 필드를 썼다. 대표 영상은 같은 녹화, 같은 seed, 같은 시각의 장면이다. 모두 시뮬레이션 결과이고 실물 비교는 [effmass-mpc-franka](https://github.com/ukhyeon/effmass-mpc-franka)에서 다룬다.
+### 1.1 메인 데모: 팔꿈치 옆 지나가기
 
-![접근 방향별 차이: 정면은 크고 옆·위는 작다](analysis/field/figures/diff_by_direction.png)
-
-*예시마다 유효질량 회피가 더 둔 간격이다. 정면(가장 가까울 때 로봇 방향이 아래팔 축과 45° 미만)은 모두 크고 옆·위는 대부분 작다. 오른쪽 끝 막대는 목표가 손 바로 위라서 유효질량 회피가 목표 직전에 멈춘 장면이다.*
-
-자세한 결과: [analysis/field/README.md](analysis/field/README.md)
-
-## 2. 방법: 유효질량으로 이격 구역 두께 정하기
-
-같은 사람이라도 부딪히는 방향에 따라 몸이 받아내는 질량이 다르다. 팔 길이 방향으로 뻗은 손끝을 밀면 팔 전체의 관성이 실려 무겁다. 손을 위에서 누르거나 팔을 옆에서 치면 그 부위만 밀려나 가볍다. 유효질량 회피는 이 차이를 이격 구역에 넣는다. 구역의 모양을 고정하지 않고 사람의 체형·자세와 로봇 위치에서 계산한 **방향별 유효질량**으로 매 제어 주기마다 바꾼다. 무겁고 가벼움은 그 부위의 ISO/TS 15066 기준 질량과 비교해 정하므로, 기준보다 가벼운 방향은 균일 회피와 같은 두께로 남는다. 두 방식 모두 구역 바깥에 **위험 필드**(경계 전부터 미리 돌아가게 하는 비용)를 둔다.
-
-![같은 팔에서 두 방식의 이격 구역 단면](analysis/field/figures/zone_two_methods.png)
-
-*같은 편 팔에서 두 방식의 이격 구역 단면이다. 손끝 정면의 두께는 크게 다르고 위쪽은 거의 같다.*
-
-```math
-\mu = \frac{1}{u^\top \Lambda_h^{-1} u + u^\top \Lambda_r^{-1} u}
-```
-
-```math
-\eta = \mathrm{clamp}\left(d_{\text{base}} + k_{\text{gain}} \max\left(\sqrt{\mu / \mu_{\text{iso}}} - 1,\ 0\right),\ d_{\text{base}},\ \eta_{\max}\right)
-```
-
-```math
-J = \max_{\text{pairs}} \Big[\, w\, c_{\text{zone}}(d, \eta) + W\, c_{\text{field}}(d, \eta) \,\Big]
-```
-
-```math
-c_{\text{zone}} = \begin{cases} \eta/2 - d & d < 0 \\ (\eta - d)^2 / (2\eta) & 0 \le d < \eta \\ 0 & d \ge \eta \end{cases} \qquad c_{\text{field}} = \begin{cases} 1 & d < \eta \\ \left(1 - \dfrac{d - \eta}{\eta}\right)^2 & \eta \le d < 2\eta \\ 0 & d \ge 2\eta \end{cases}
-```
-
-- u: 로봇 구에서 사람 형상의 가장 가까운 점을 향하는 방향
-- Λ_h⁻¹, Λ_r⁻¹: 사람 분절과 로봇 구 위치의 작업공간 역관성
-- μ: 방향 u의 환산질량. μ_iso: 같은 식에 그 부위의 ISO/TS 15066 기준 질량을 넣은 값
-- d: 로봇 구와 사람 형상 사이의 간격. η: 이격 구역 두께. c_zone: 이격 구역 비용, c_field: 위험 필드
-- J: rollout 각 시점의 사람 비용. (로봇 구, 사람 형상) 쌍마다 계산해 가장 큰 값을 쓴다
-
-| 기호 | 옵션 | 값 | 뜻 |
+| 지표 | 균일 회피 | 유효질량 회피 | 차이 |
 |---|---|---|---|
-| d_base | `--meff-dbase` | 0.065 m (시뮬), 0.10 m (실물 조건) | 기본 두께. 균일 회피의 두께와 같다 |
-| k_gain | `--meff-gain` | 0.10 m | 질량 이득. **k_gain = 0이면 균일 회피** |
-| η_max | `--meff-eta-max` | 0.25 m | 두께 상한 |
-| μ_iso | `--meff-muref-mode part` | 부위별 ISO/TS 15066 기준 | 부위마다 기준 질량을 따로 쓴다 |
-| w | `--meff-w` | 1e5 | 이격 구역 비용 가중치 |
-| W | `--gh-hf-wt` (예시 실행기) | 100 | 위험 필드 높이(w와 같은 단위). 두 방식에 같다 |
-| 속도 상한 | `--speed-cap on`, `--speed-cap-v`, `--speed-cap-dist` | 0.5 m/s, 0.4 m | 사람 형상 0.4 m 안에서 로봇 구 속도 비용 |
+| 휜 높이 (cm) | 6.7 ± 1.0 | 24.1 ± 0.7 | **17.3 ± 0.6** |
+| 최소 간격 (cm) | 12.2 ± 0.5 | 19.1 ± 1.0 | |
+| 도착 시간 (s) | 2.84 ± 0.13 | 3.58 ± 0.12 | |
 
-**비교 조건.** 두 방식은 이격 구역 두께를 정하는 방법만 다르고 나머지는 모두 같다.
+시뮬레이션, seed 5개의 평균 ± 표준편차다. 차이는 seed마다 두 방식의 휜 높이 차이를 구해 평균했다. 균일 회피는 기본 이격 0.10 m 하나와만 비교했다(7절). 사람은 합성한 정지 자세이고 체형은 저자 본인의 것이다.
 
-| 같은 것 | 다른 것 |
+### 1.2 다른 자세
+
+![세 자세에서 손끝 경로](demo/main/figs/fig_poses_3.png)
+
+| 자세 B | 자세 C |
 |---|---|
-| MPC와 설정 (NVIDIA GPU MPC 라이브러리의 MPPI, 같은 프로파일) | 이격 구역 두께 η를 정하는 질량 |
-| 비용 구조: 이격 구역 + 위험 필드 | 균일 회피: 모든 방향에서 d_base |
-| 위험 필드 높이 W (폭은 각 방식의 η로 정해짐) | 유효질량 회피: 방향별 유효질량으로 η를 정함 |
-| 사람 입력(같은 녹화·자세), seed, 로봇 경로 | |
-| 사람 근처 속도 상한 비용 | |
+| ![자세 B](demo/main/media/demo_2.gif) | ![자세 C](demo/main/media/demo_3.gif) |
 
-## 3. 시스템 구성
+- 자세 A는 메인 데모의 자세다.
+- 세 자세 모두 휜 높이 차이가 미리 정한 기준 8 cm를 넘는다(17.3 / 14.0 / 15.1 cm, 자세마다 seed 5개).
+- 자세 C는 로봇이 팔 가까이에서 출발하므로 최소 간격은 비교하지 않는다.
+- 시뮬레이션까지 실행한 장면 후보 40개 중 36개에서 유효질량 회피가 더 휘었다. 후보 대부분은 seed 1개로 실행했다([그림](demo/main/figs/fig_effect_readme.png)).
+- 영상 속 숫자는 seed 0 한 번의 값이라 표의 평균과 조금 다르다.
 
-![시스템 구성: 메인 PC(사람 인식, MPC) → 게이트웨이 → 제어 PC(ros2_control 브리지) → Franka FR3](analysis/field/figures/system_architecture.png)
+### 1.3 멈춤 데모: 지나갈 길이 없을 때
 
-*실물 구성이다. 메인 PC에서 사람 인식과 MPC가 GPU를 나눠 쓰고(NVIDIA MPS), 관절 목표가 게이트웨이와 ros2_control 브리지를 거쳐 FR3로 간다. 시뮬레이션에서는 Isaac Sim의 FR3가 제어 PC와 로봇 자리를 대신한다.*
+![멈춤 데모: 왼아래팔로 정면으로 다가가는 로봇](demo/stop/media/stop_demo_mass.gif)
+
+지나갈 길이 없을 때 균일 회피는 **14.9 cm**, 유효질량 회피는 **23.4 cm** 떨어져 기다린다. 유효질량 회피가 기다린 자리의 사람 쪽 유효질량은 약 3.8 kg으로, 균일 회피가 기다린 자리(같은 식으로 계산하면 약 6.1 kg)보다 가볍다. 같은 간격이라도 다가오던 정면 직선 위에 멈췄다면 사람 쪽 유효질량은 약 8.1 kg이다. 유효질량 회피는 더 멀리 설 뿐 아니라, 부딪혔을 때 사람 쪽 유효질량이 작은 자리로 비켜서 기다린다.
+
+![기다린 높이의 유효질량 지도](demo/stop/figs/fig_stop_mass_map.png)
+
+시뮬레이션, seed 3개 × 다가가기 4번의 평균이다. 사람은 실제 녹화의 한 장면을 고정한 자세다. 간격은 다가가기 마지막 2 s의 중앙값이다.
+
+### 1.4 실물
+
+실물 구성과 실험은 [effmass-mpc-franka](https://github.com/ukhyeon/effmass-mpc-franka)에 있다.
+
+## 2. 방법
+
+로봇의 충돌 구마다 가장 가까운 사람 형상까지의 간격 $d$와 방향 $u$를 구한다. 그 방향으로 부딪혔을 때 사람 부위가 받는 질량이 사람 쪽 유효질량 $m_h$다. $m_h$가 부위별 기준값 $m_{iso}$보다 클수록 이격 구역 두께 $\eta$를 키운다. 위험 필드는 간격 $2\eta$부터 커지기 시작해 $\eta$ 안쪽에서는 최댓값 $W$를 유지하고 간격이 $\eta$보다 작으면 여기에 이격 구역 비용이 더해진다.
+
+$$m_h = \frac{1}{u^\top \Lambda_h^{-1} u}$$
+
+$$\eta = d_0 + k \cdot \max\left(\sqrt{m_h / m_{iso}} - 1,\ 0\right), \qquad d_0 \le \eta \le \eta_{max}$$
+
+$$\text{이격 구역 비용} = w \frac{(\eta - d)^2}{2\eta} \quad (0 \le d < \eta)$$
+
+$$\text{위험 필드} = \begin{cases} W & (d < \eta) \\ W \left(1 - \frac{d - \eta}{\eta}\right)^2 & (\eta \le d < 2\eta) \\ 0 & (d \ge 2\eta) \end{cases}$$
+
+$d = \eta$에서 이격 구역 비용은 0이고 위험 필드는 양쪽 모두 $W$라, 비용은 이 경계에서 끊기지 않는다.
+
+$\Lambda_h^{-1}$은 사람 부위의 작업 공간 역관성 행렬이다. 균일 회피는 $k = 0$이라 어디서나 $\eta = d_0$다.
+
+| 기호 | 코드 옵션 | 값 | 뜻 |
+|---|---|---|---|
+| $d_0$ | `--human-d-base`, `--human-other-d-base` | 0.10 m | 기본 이격 (팔 / 그 밖의 부위) |
+| $k$ | `--human-method`, `--human-k-gain`, `--human-other-k-gain` | 균일 회피 0, 유효질량 회피 0.10 m | 유효질량에 따른 이격 증가 |
+| $\eta_{max}$ | `--human-eta-max` | 0.25 m | 이격 구역 두께 상한 |
+| $m_h$ | `--human-mass-mode human` | | 사람 쪽 유효질량만 쓴다 |
+| $m_{iso}$ | `goal1/data/iso_15066.json`, `--human-shoulder 1` | 위팔 3, 아래팔 2, 손 0.6, 어깨 3 kg | 부위별 기준 유효질량 (ISO/TS 15066:2016, Annex A) |
+| $w$ | 기본값 | 1e5 | 이격 구역 비용 가중치 |
+| $W$ | `--human-field 1 --hf-wt` | 100 | 위험 필드 세기 |
+| | `--human-robot-exclude` | link0, link1 | 사람 비용에서 제외한 로봇 링크 |
+
+공식 설정의 나머지 옵션과 값은 [docs/EXPERIMENT_OPTIONS.md](docs/EXPERIMENT_OPTIONS.md)에 있다.
+
+## 3. 시뮬레이션 방식
+
+데모는 실물에서 쓰는 MPC 프로그램을 그대로 실행하고 로봇은 명령 지연 모형으로 대신했다. 둘은 한 스텝씩 맞물려 실행된다. MPC가 관절 상태를 읽은 뒤 약 38 ms가 지나면 로봇이 그 명령을 그대로 따른다(명령을 내보내기까지 10.3 ms + 전달과 추종 27.5 ms). 27.5 ms는 하위 제어기를 바꾸기 전의 실물 기록에 맞춘 값이다. 로봇 동역학, 접촉, 카메라 인식 지연, 제어 PC 브리지는 들어 있지 않다. 영상은 기록된 궤적을 Isaac Sim으로 다시 그린 것이다.
+
+![실물 구성](media/system_architecture.png)
+
+실물 구성이다. 메인 PC에서 사람 인식과 MPC가 실행되고 제어 PC의 브리지를 거쳐 Franka FR3를 1 kHz로 제어한다. 데모 시뮬레이션은 이 중 MPC만 실행한다.
 
 ## 4. 요구 사항
 
-Ubuntu 22.04와 RTX 2080 Ti에서 개발하고 시험했다. 실행하려면 아래가 필요하다. "미포함"은 이 저장소에 들어 있지 않은 것이다(이유: [analysis/field/README.md](analysis/field/README.md#미포함-항목과-이유-readme-에서-옮김)).
+Ubuntu 22.04, RTX 2080 Ti, ROS 2 Humble에서 시험했다.
 
-| 필요한 것 | 비고 |
+| 항목 | 시험한 판 |
 |---|---|
-| Ubuntu 22.04, NVIDIA GPU | 개발: RTX 2080 Ti |
-| Isaac Sim 4.5 | 별도 설치 |
-| cuRobo (NVIDIA GPU MPC 라이브러리) | 별도 설치, NVIDIA 라이선스 |
-| NVIDIA Warp | 비용 채널 커널 |
-| SMPL / SMPL-H 모델 | 라이선스상 미포함 |
-| ROS 2 Humble, Pinocchio | 사람 동역학 노드, 로봇 유효질량 검증 |
-| 사람 동역학 노드(ROS 2 패키지) | 미포함 |
+| OS | Ubuntu 22.04.5 LTS |
+| GPU | NVIDIA GeForce RTX 2080 Ti (11 GB), 드라이버 580.196.07 |
+| Isaac Sim | 4.5.0 (Python 3.10) |
+| NVIDIA GPU MPC 라이브러리 (cuRobo) | v0.7.7 |
+| PyTorch | 2.5.1+cu118 (Isaac Sim에 포함) |
+| NVIDIA Warp | 1.5.0 (Isaac Sim에 포함) |
+| ROS 2 | Humble |
+| colcon | colcon-common-extensions 0.3.0 |
+| Python 패키지 | numpy 1.26, PyYAML 6.0 |
+
+- Isaac Sim은 그 안의 Python 환경만 쓴다. 시뮬레이터 화면과 물리 엔진은 실행하지 않는다.
+- 로봇 모델: franka_description 2.9.0으로 만든 URDF·메시와 NVIDIA GPU MPC 라이브러리 설정을 `goal1/fr3v2_1/`에 둔다. 이 저장소에는 포함하지 않는다.
 
 ## 5. 실행
 
-1. 위 요구 사항을 갖추고 이 저장소를 `~/effmass_mpc`에 둔다. 예시 실행기는 이 경로의 실행 노드를 부른다.
-2. 공개 예시 실행기로 실행한다. 아래는 정지 자세 V2 정면, 유효질량 회피, 위험 필드 W 100, seed 0이다. 균일 회피는 `--meff-gain 0.0`으로 바꾼다.
+### 5.1 csv로 결과 표 다시 내기
 
-   ```bash
-   env_check/scripts/run_isaac_ros.sh analysis/field/tools/step2b_mpc_isaac_field.py --gh-hf-wt 100 --scene g1 --robot fr3v2_1 --no-diag \
-     --warmup 10 --tag v2_front_pf_s0 --ros --ros-pose-topic none --human --human-mode full --human-source precomputed \
-     --scene g2 --shapes v2 --human-pre goal1/data/human_b2a_reach.npz --human-dir goal1/b2a/g2 --human-viz none --u-def nearest \
-     --meff on --meff-mode gain --meff-dbase 0.065 --meff-muref 0.53 --meff-eta-max 0.25 --meff-agg max_all --meff-muref-mode part \
-     --b1-log 1 --cost-agg 1 --profile t1 --scene-json goal1/b2a/g2/scene_b2a4_front_0.38h1.json --single-pass 1 --meff-gain 0.10 \
-     --mppi-seed 0 --steps 304
-   ```
+사람 자세 파일과 GPU 없이 numpy만으로 실행된다.
 
-3. 정상이면 시작할 때 `[step2b] (gh_field) risk field on: W 100.0 ...` 줄이 출력된다.
+```bash
+python3 demo/bulge_table.py
+python3 demo/stop_wait_table.py
+```
 
-사람 입력 파일(`goal1/data/human_b2a_reach.npz`)은 공개하지 않았다. 같은 형식의 사람 데이터를 넣어야 한다. 실행기의 설명은 [tools/step2b_mpc_isaac_field.py](analysis/field/tools/step2b_mpc_isaac_field.py) 머리에 있다.
+정상이면 마지막에 다음이 나온다.
+
+```
+fixed person, 5 seeds (cm, mean +- std): uniform 6.74 +- 0.98, effmass 24.07 +- 0.75, difference 17.33 +- 0.63
+waiting distance uniform  14.9 cm (real gap 16.9 cm)
+waiting distance effmass  23.4 cm (real gap 25.4 cm)
+```
+
+`real gap`은 충돌 구를 키우기 전의 간격(간격 + 2 cm)이다.
+
+### 5.2 패키지 빌드
+
+```bash
+export EFFMASS_ROOT=$PWD
+cd ws && source /opt/ros/humble/setup.bash
+colcon build --packages-select effmass_msgs effmass_robot
+cd ..
+```
+
+정상이면 `Summary: 2 packages finished`가 나온다.
+
+### 5.3 데모 실행
+
+데모 실행에는 사람 자세 파일과 로봇 모델(4절)이 필요하며, 둘 다 이 저장소에는 들어 있지 않다. 저장소만으로는 5.1, 5.2와 아래 `DRY_RUN=1`의 명령 확인까지 할 수 있다.
+
+```bash
+export EFFMASS_ROOT=$PWD
+export ISAAC_ROOT=/path/to/isaac-sim
+demo/run_demo.sh main effmass 0 "$PERSON_NPZ" out/main_eff
+```
+
+인자는 `<데모> <방식> <seed> <사람 자세 파일> <출력 이름>`이다.
+
+- 데모: `main`(메인 데모, 15 s), `main_nohuman`(사람을 10 m 옆으로 옮긴 기준 경로, 40 s), `stop`(멈춤 데모, 31 s)
+- 방식: `uniform`(균일 회피), `effmass`(유효질량 회피)
+- 출력: `<출력 이름>_steps.npz`(스텝별 명령과 진단), `_human.npz`(MPC가 쓴 사람 데이터), `_summary.json`, `_mpc.log`
+
+정상이면 마지막 줄에 시각, 출력 이름, 종료 코드 0이 나온다.
+
+```
+22:23:44 main_eff rc 0
+```
+
+`DRY_RUN=1`을 앞에 붙이면 실행하지 않고 명령만 출력한다.
 
 ## 6. 저장소 구조
 
+처음 읽을 곳은 [docs/CODE_MAP.md](docs/CODE_MAP.md)다(읽는 순서, 실행 입구, 데이터 흐름).
+
 ```
-goal1/scripts/g1_meff_gpu.py   유효질량 비용 채널 (이격 구역 + 위험 필드)
-env_check/scripts/             MPC 실행 노드와 실행 스크립트
-analysis/field/                현재 방법의 상세 결과, 그림, 영상, 공개 예시 실행기 (tools/)
-analysis/, analysis/live/      이전 비용 식의 분석 문서
-docs/                          단계별 진행 기록
-media/                         이전 대표 GIF
+demo/                     데모 실행 래퍼, 장면, 결과 csv, 표 스크립트, 그림과 영상
+goal1/scripts/            MPC 프로그램(rp2_mpc_rt.py), 유효질량 회피 비용(g1_meff_gpu.py), 사람 입력 처리
+goal1/real_prep5/stall/   데모 실행기(sim_diag.py): MPC 프로그램의 시뮬레이션용 사본 + 명령 지연 모형 로봇
+goal1/config/, goal1/data/  프로필, 좌표 변환, 부위별 기준 유효질량
+env_check/scripts/        Isaac Sim Python 실행 래퍼, MPC 설정 공통 모듈
+ws/src/                   ROS 2 패키지: 로봇 역관성(effmass_robot, 실행할 때 로봇 모델을 읽음), 사람 상태 메시지(effmass_msgs)
+docs/                     코드 지도, 옵션 표, 정리 후보, 저장소 규칙
+media/                    시스템 구성 그림
 ```
+
+`goal1/` 아래 폴더 이름은 개발 단계 이름을 그대로 둔 것이다.
 
 ## 7. 한계
 
-1. 비교는 사람 한 명의 결과다. 실시간 카메라 앞에서 움직인 팔을 기록하고, 같은 속도로 재생해 두 방식에 똑같이 넣었다. 재생된 사람은 로봇에 반응하지 않는다.
-2. 목표가 위험 필드 안에 있으면 로봇이 목표 앞에서 멈출 수 있다. 손 위 장면에서 seed 3개 중 2개가 목표 1.5–2.7 cm 앞에서 멈췄다. 위험 필드 비용과 목표 비용이 맞서기 때문이다.
-3. 유효질량 회피는 더 돌아가므로 지나가는 시간이 길어질 수 있다(팔꿈치 1.92 → 2.93 s).
-4. 속도 상한은 설계값이며 표준 준수 주장이 아니다.
-
-나머지 한계와 이전 결과: [analysis/field/README.md](analysis/field/README.md)
+1. 사람은 정지해 있고 체형은 한 명이다. 메인 데모 표는 자세 하나, 다른 자세는 둘을 더 시험했다.
+2. 팔꿈치의 무거운 쪽을 지나도록 고른 장면이다. 시뮬레이션까지 실행한 후보 40개 중 36개에서 같은 방향의 결과가 나왔다.
+3. 경로는 통과점과 짧은 접근 길이(0.25 m)로 맞췄다.
+4. 사람 없이 실행한 경로도 seed마다 조금 다르다. 직선에서 벗어난 최대 거리가 seed 3개에서 4.5~5.1 cm다.
+5. 유효질량 회피는 더 크게 비켜 가므로 도착이 약 0.7 s 늦다.
+6. 목표가 위험 필드 안에 있으면 로봇이 목표 직전에 멈출 수 있다.
+7. 명령 지연 값은 하위 제어기를 바꾸기 전의 실물 기록에 맞췄다.
+8. 영상의 사람 메시와 계산에 쓰는 캡슐은 위팔에서 최대 약 3 cm 다르다.
+9. 균일 회피는 기본 이격 0.10 m 하나로만 비교했다. 이격 구역을 고르게 두껍게 한 균일 회피와는 비교하지 않았으므로, 메인 데모의 휜 높이 차이에는 방향별 유효질량의 효과와 이격 구역이 두꺼워진 효과가 함께 들어 있다. 방향의 효과는 멈춤 데모(1.3)의 기다린 자리에서 따로 보인다.
 
 ## 8. 관련 저장소와 참고문헌
 

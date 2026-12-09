@@ -1,3 +1,7 @@
+# Design memo (public repo, 2026-12)
+# Role: shared setup of the GPU MPC library for the MPC program: robot config, scene plates, world config, MPPI solver.
+# In/out: robot yml (goal1/fr3v2_1/, not in this repo) and scene json -> robot_cfg, world config, built MPC (build_mpc).
+# Why: one place for the solver settings, so the real program and the lockstep harness build exactly the same MPC.
 """step2_scene.py — 측정 A/B 공통 장면·MPC 설정 (프로토타입 franka-depth-mppi HIGH 조건과 같은 값)
 
 근거 (ref/franka-depth-mppi):
@@ -22,7 +26,6 @@ import os
 import math
 
 MODEL_DT = 1.0 / 60.0
-PHYSICS_DT = 1.0 / 60.0
 SEED = 0
 GOALS_WXYZ = [
     [0.4, -0.5, 0.4, 0.0, 1.0, 0.0, 0.0],
@@ -40,7 +43,6 @@ MOVER_DIMS = [0.08, 0.08, 0.08]
 MOVER_CENTER = [0.65, 0.0, 0.45]
 MOVER_AMP_X = 0.15
 MOVER_PERIOD_S = 6.0
-FAR_POSE = [10.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
 
 
 SCENE = "v1"
@@ -59,7 +61,7 @@ SCENES = {
 #   목표 자세: ~/effmass_mpc/goal1/scene_g1.json (g1_goal_search.py 결과)
 HAS_MOVER = True
 GROUND_Z = 0.0
-G1_SCENE_JSON = os.path.expanduser("~/effmass_mpc/goal1/scene_g1.json")
+G1_SCENE_JSON = os.path.expanduser(os.environ.get("EFFMASS_ROOT", "~/effmass_mpc") + "/goal1/scene_g1.json")
 G2_SCENE_JSON = None   # (B2a) set by step2b --scene-json
 G1_TABLE = dict(name="robot_table", pose=[0.0, 0.0, -0.45, 1, 0, 0, 0], dims=[0.6, 0.6, 0.9])
 G1_FLOOR = dict(name="floor", pose=[0.0, 0.0, -0.95, 1, 0, 0, 0], dims=[4.0, 4.0, 0.1])
@@ -92,28 +94,6 @@ def set_scene(name: str):
                 mover_period_s=MOVER_PERIOD_S, mover_dims=MOVER_DIMS)
 
 
-def scene_from_argv(argv):
-    name = argv[argv.index("--scene") + 1] if "--scene" in argv else "v1"
-    return set_scene(name)
-
-
-def count_step_once(mpc):
-    """MpcSolver.step 내부의 _step_once 호출 수를 세는 래퍼 (설정은 바꾸지 않음). 반환: 카운터 리스트."""
-    counter = [0]
-    orig = mpc._step_once
-
-    def counted(*a, **k):
-        counter[0] += 1
-        return orig(*a, **k)
-
-    mpc._step_once = counted
-    return counter
-
-
-STEP_FIELDS = ["step", "solver_ms", "feasible", "attempts", "hold", "goal_idx", "goal_switched",
-               "mover_x", "mover_y", "mover_z", "ee_x", "ee_y", "ee_z", "pos_err_m", "rot_err_rad",
-               "min_clear_mover_m", "physics_ms", "loop_ms",
-               "q0", "q1", "q2", "q3", "q4", "q5", "q6"]
 
 
 def mover_pose(t_s: float):
@@ -143,9 +123,8 @@ def build_world_config():
     return WorldConfig(cuboid=cuboids)
 
 
-FR3_CFG = os.path.expanduser("~/effmass_mpc/goal1/fr3/fr3.yml")
-FR3V21_CFG = os.path.expanduser("~/effmass_mpc/goal1/fr3v2_1/fr3v2_1.yml")   # (goal1 모델 결정 2026-11-16) 기준 모델
-FR3_USD_REL = "/Isaac/Robots/Franka/FR3/fr3.usd"
+FR3_CFG = os.path.expanduser(os.environ.get("EFFMASS_ROOT", "~/effmass_mpc") + "/goal1/fr3/fr3.yml")
+FR3V21_CFG = os.path.expanduser(os.environ.get("EFFMASS_ROOT", "~/effmass_mpc") + "/goal1/fr3v2_1/fr3v2_1.yml")   # (goal1 모델 결정 2026-11-16) 기준 모델
 
 
 def robot_name():
@@ -192,46 +171,9 @@ def set_fr3_arm_gains(stage, root, prefix="fr3"):
             d.GetStiffnessAttr().Set(kp_kd[0]); d.GetDampingAttr().Set(kp_kd[1])
 
 
-def apply_arm_gains_runtime(robot):
-    """world.reset() 직후 호출. FR3 계열 팔 7관절 이득을 articulation(실행 중)에 직접 설정 (USD 단위 값 × 180/π = view 단위).
-    URDF 변환 경로는 helper 가 로봇을 장면에 넣은 뒤라 USD 속성 덮어쓰기가 물리에 반영되지 않아서 (fr3v2_1 진단, 2026-11-16) 이 방식을 씀."""
-    import numpy as np
-    if robot_name() not in ("fr3", "fr3v2_1"):
-        return None
-    g = os.environ.get("STEP_FR3_ARM_GAINS", FR3_ARM_GAINS_DEFAULT)
-    pre = robot_name()
-    arm = [robot.get_dof_index(f"{pre}_joint{i}") for i in range(1, 8)]
-    kp0, kd0 = [np.asarray(x).reshape(-1) for x in robot._articulation_view.get_gains()]
-    rec = dict(setting=g, view_before_kp=[round(float(kp0[i]), 3) for i in arm], view_before_kd=[round(float(kd0[i]), 3) for i in arm])
-    if g != "usd":
-        kp, kd = [float(x) * 180.0 / np.pi for x in g.split(",")]
-        robot._articulation_view.set_gains(kps=np.full((1, 7), kp), kds=np.full((1, 7), kd), joint_indices=np.array(arm))
-    kp1, kd1 = [np.asarray(x).reshape(-1) for x in robot._articulation_view.get_gains()]
-    rec.update(view_after_kp=[round(float(kp1[i]), 3) for i in arm], view_after_kd=[round(float(kd1[i]), 3) for i in arm])
-    FR3_GAINS_APPLIED["runtime"] = rec
-    return rec
-
-
-def add_isaac_robot(robot_cfg, world):
-    """Isaac 로봇: panda = cuRobo helper 의 URDF 변환 (환경 점검과 같음), fr3 = Isaac 4.5 공식 FR3 USD (/World/fr3)"""
-    if robot_name() == "fr3":
-        from isaacsim.core.api.robots import Robot
-        from isaacsim.core.utils.stage import add_reference_to_stage
-        from isaacsim.storage.native import get_assets_root_path
-        url = get_assets_root_path() + FR3_USD_REL
-        add_reference_to_stage(url, "/World/fr3")
-        set_fr3_arm_gains(world.stage, "/World/fr3")
-        return world.scene.add(Robot(prim_path="/World/fr3", name="fr3")), "/World/fr3"
-    from helper import add_robot_to_scene
-    robot, path = add_robot_to_scene(robot_cfg, world)
-    if robot_name() == "fr3v2_1":   # cuRobo helper URDF 변환 (Panda 와 같은 방식) 뒤 팔 이득 기록·맞춤 (결정 1)
-        set_fr3_arm_gains(world.stage, path, prefix="fr3v2_1")
-    return robot, path
-
-
 POSE_ROT_W = None        # (T1) None = particle_mpc.yml pose_cfg.weight[0] (60). float = orientation weight of the pose cost
 MPPI_SEED = None          # (B1) None = particle_mpc.yml 그대로. 정수 = override_particle_file 로 mppi.seed·sample_params.seed 덮어씀
-MPPI_OVERRIDE_DIR = "/home/robotics/effmass_mpc/goal1/b1/mppi_override"
+MPPI_OVERRIDE_DIR = os.path.expanduser(os.environ.get("EFFMASS_ROOT", "~/effmass_mpc")) + "/goal1/b1/mppi_override"
 
 
 MPPI_SIZE = None   # (overnight2) None = particle_mpc.yml; dict(num_particles=, n_iters=) overrides (solve-time study only)
@@ -284,12 +226,6 @@ def build_mpc(robot_cfg, world_cfg):
     return m
 
 
-def pose_weights(m):
-    """(T1) pose cost weights [rot, pos, rot alpha, pos alpha] of every rollout instance (to log and check)"""
-    rs = {id(r): r for r in list(m.solver.get_all_rollout_instances()) + [m.rollout_fn]}
-    return [r.goal_cost.weight.cpu().numpy().round(4).tolist() for r in rs.values()]
-
-
 def describe_mpc(mpc):
     """실행 중인 solver 에서 실제 값을 읽어 프로토타입 설정과 대조할 수 있게 한다."""
     opt = mpc.solver.optimizers[0]
@@ -314,65 +250,4 @@ def describe_mpc(mpc):
     return info
 
 
-def box_signed_distance(points_xyz, box_center, box_dims):
-    """축 정렬 박스까지 부호 거리 (numpy, 독립 검증용). 음수 = 내부."""
-    import numpy as np
 
-    p = np.asarray(points_xyz, dtype=np.float64) - np.asarray(box_center, dtype=np.float64)
-    h = np.asarray(box_dims, dtype=np.float64) / 2.0
-    q = np.abs(p) - h
-    outside = np.linalg.norm(np.maximum(q, 0.0), axis=-1)
-    inside = np.minimum(np.max(q, axis=-1), 0.0)
-    return outside + inside
-
-
-def sphere_box_clearance(spheres_xyzr, box_center, box_dims):
-    """로봇 구(반지름>0)와 박스 사이 최소 여유 거리 (음수 = 침투)."""
-    import numpy as np
-
-    s = np.asarray(spheres_xyzr, dtype=np.float64).reshape(-1, 4)
-    s = s[s[:, 3] > 0]
-    d = box_signed_distance(s[:, :3], box_center, box_dims) - s[:, 3]
-    return float(d.min())
-
-
-def install_graph_capture_counter(torch):
-    """torch.cuda.CUDAGraph.capture_begin 호출을 모두 기록한다 (cuRobo 내부 어느 graph 든)."""
-    log = []
-    orig_cls = torch.cuda.CUDAGraph
-
-    class CountingCUDAGraph(orig_cls):
-        def capture_begin(self, *a, **k):
-            import traceback
-
-            caller = "?"
-            for fr in reversed(traceback.extract_stack()[:-1]):
-                if "/curobo/" in fr.filename:
-                    caller = f"{fr.filename.split('/curobo/')[-1]}:{fr.lineno}:{fr.name}"
-                    break
-            log.append({"caller": caller, "tag": COUNTER_TAG[0]})
-            return super().capture_begin(*a, **k)
-
-    torch.cuda.CUDAGraph = CountingCUDAGraph
-    return log
-
-
-COUNTER_TAG = ["setup"]  # 현재 단계 표시 (setup / step_0 / loop / probe)
-
-
-def proc_vram_mib(pid):
-    """nvidia-smi 기준 해당 프로세스의 VRAM (MiB). 실패 시 None."""
-    import subprocess
-
-    try:
-        out = subprocess.run(
-            ["nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"],
-            capture_output=True, text=True, timeout=10,
-        ).stdout
-        for line in out.strip().splitlines():
-            p, m = [x.strip() for x in line.split(",")]
-            if int(p) == int(pid):
-                return int(m)
-    except Exception:
-        return None
-    return None

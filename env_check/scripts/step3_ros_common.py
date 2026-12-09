@@ -1,9 +1,12 @@
+# Design memo (public repo, 2026-12)
+# Role: put the ROS 2 python paths (STEP3_ROS_PYPATHS from run_isaac_ros.sh) at the END of sys.path.
+# In/out: environment variable -> sys.path entries.
+# Why: Isaac's own packages must win over the system ROS packages of the same name (numpy, etc.).
 """step3_ros_common.py — 3단계 공통: ROS 2 경로 추가와 import 경로 점검 도우미"""
 import os
 import sys
 
 HOME = os.path.expanduser("~")
-ISAAC = os.path.join(HOME, "effmass_mpc", "isaacsim")
 
 
 def add_ros_paths():
@@ -14,20 +17,6 @@ def add_ros_paths():
             sys.path.append(p)
             added.append(p)
     return added
-
-
-def label(p):
-    if p.startswith(ISAAC):
-        return "isaac"
-    if p.startswith("/opt/ros"):
-        return "ros"
-    if p.startswith(os.path.join(HOME, "hrc_ws")):
-        return "hrc_ws"
-    if p.startswith(os.path.join(HOME, ".local")):
-        return "LOCAL!"
-    if p.startswith(os.path.join(HOME, "effmass_mpc")):
-        return "effmass"
-    return "other"
 
 
 def short(p):
