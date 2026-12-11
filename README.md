@@ -130,7 +130,7 @@ Ubuntu 22.04, RTX 2080 Ti, ROS 2 Humble에서 시험했다.
 | OS | Ubuntu 22.04.5 LTS |
 | GPU | NVIDIA GeForce RTX 2080 Ti (11 GB), 드라이버 580.196.07 |
 | Isaac Sim | 4.5.0 (Python 3.10) |
-| NVIDIA GPU MPC 라이브러리 (cuRobo) | v0.7.7, [NVlabs/curobo](https://github.com/NVlabs/curobo)의 v0.7.7 태그를 소스에서 설치 |
+| NVIDIA GPU MPC 라이브러리 (cuRobo) | v0.7.7, [NVlabs/curobo](https://github.com/NVlabs/curobo)의 v0.7.7 태그를 소스에서 설치, CUDA 11.8 툴킷으로 빌드 |
 | PyTorch | 2.5.1+cu118 (Isaac Sim에 포함) |
 | NVIDIA Warp | 1.5.0 (Isaac Sim에 포함) |
 | ROS 2 | Humble |
