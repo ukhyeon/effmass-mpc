@@ -18,7 +18,7 @@ effmass-mpc는 사람의 방향별 유효질량으로 이격 구역의 두께를
 - **유효질량 회피 비용**: 로봇의 충돌 구마다 가장 가까운 사람 부위의 유효질량으로 이격 구역 두께를 정하고 GPU 커널 하나로 비용을 계산한다.
 - **실시간 MPC 프로그램**: 실물 로봇에 쓰는 60 Hz MPC 프로그램이다. 데모는 이 프로그램의 시뮬레이션용 사본으로 실행하며 MPC 계산은 같다.
 - **데모 실행 도구**: 메인 데모와 멈춤 데모를 공식 설정으로 실행하는 래퍼와 장면 파일이다.
-- **결과 재현 데이터**: 손끝 경로와 간격 시계열 csv, 그리고 README 표를 다시 내는 스크립트다.
+- **결과 재현 데이터**: 손끝 경로와 간격 시계열 csv, 그리고 README 표의 일부를 다시 내는 스크립트다(5.1).
 
 ## 1. 결과
 
@@ -130,12 +130,13 @@ Ubuntu 22.04, RTX 2080 Ti, ROS 2 Humble에서 시험했다.
 | OS | Ubuntu 22.04.5 LTS |
 | GPU | NVIDIA GeForce RTX 2080 Ti (11 GB), 드라이버 580.196.07 |
 | Isaac Sim | 4.5.0 (Python 3.10) |
-| NVIDIA GPU MPC 라이브러리 (cuRobo) | v0.7.7 |
+| NVIDIA GPU MPC 라이브러리 (cuRobo) | v0.7.7, [NVlabs/curobo](https://github.com/NVlabs/curobo)의 v0.7.7 태그를 소스에서 설치 |
 | PyTorch | 2.5.1+cu118 (Isaac Sim에 포함) |
 | NVIDIA Warp | 1.5.0 (Isaac Sim에 포함) |
 | ROS 2 | Humble |
 | colcon | colcon-common-extensions 0.3.0 |
-| Python 패키지 | numpy 1.26, PyYAML 6.0 |
+| Python 패키지 | numpy 1.26, PyYAML 6.0, scipy 1.10 |
+| 사람 자세 메시지 | hrc_ws의 `hrc_interfaces` 메시지 패키지(빌드한 것). 이 저장소에는 없고, 위치는 환경 변수 `HRC_WS`(기본 `~/hrc_ws`)로 정한다 |
 
 - Isaac Sim은 그 안의 Python 환경만 쓴다. 시뮬레이터 화면과 물리 엔진은 실행하지 않는다.
 - 로봇 모델: franka_description 2.9.0으로 만든 URDF·메시와 NVIDIA GPU MPC 라이브러리 설정을 `goal1/fr3v2_1/`에 둔다. 이 저장소에는 포함하지 않는다.
@@ -161,6 +162,8 @@ waiting distance effmass  23.4 cm (real gap 25.4 cm)
 
 `real gap`은 충돌 구를 키우기 전의 간격(간격 + 2 cm)이다.
 
+이 csv로 다시 낼 수 있는 값은 1.1 표의 비켜 간 거리와 도착 시간(seed별 도착 시간이 함께 출력된다), 1.3의 대기 거리다. 1.1의 최소 간격, 1.2의 자세 B·C 표, 1.3의 사람 쪽 유효질량(kg) 값, 그림은 저장소의 csv와 스크립트만으로는 다시 낼 수 없다.
+
 ### 5.2 패키지 빌드
 
 ```bash
@@ -174,7 +177,7 @@ cd ..
 
 ### 5.3 데모 실행
 
-데모 실행에는 사람 자세 파일과 로봇 모델(4절)이 필요하며, 둘 다 이 저장소에는 들어 있지 않다. 저장소만으로는 5.1, 5.2와 아래 `DRY_RUN=1`의 명령 확인까지 할 수 있다.
+시뮬레이션을 처음부터 다시 돌리는 데 필요한 로봇 모델(4절), 합성 사람 자세 파일, 자세 생성 코드는 이 저장소에 없고 자세 생성에 쓰는 SMPL 모델은 라이선스상 따로 받아야 한다. 저장소만으로는 5.1, 5.2와 아래 `DRY_RUN=1`의 명령 확인까지 할 수 있다.
 
 ```bash
 export EFFMASS_ROOT=$PWD
