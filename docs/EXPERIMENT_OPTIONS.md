@@ -44,10 +44,10 @@
 | `--lim-v` | 0.50 | 0.0 | (filter) with --lim-ref cmd: sphere speed limit of the commanded path, m/s (0 = profile sphere_speed_limit) |
 | `--mppi-seed` | 0 | 0 |  |
 | `--out` | <out prefix> | None |  |
-| `--profile` | goal1/real_prep4/real_c1k_effmass_none_t41_1207_145648_profile.yml | '~/effmass_mpc/goal1/config/real_acc10.yml' |  |
+| `--profile` | goal1/real_prep4/real_c1k_effmass_none_t41_1207_145648_profile.yml | '\~/effmass_mpc/goal1/config/real_acc10.yml' |  |
 | `--rec-human` | 1 | 0 | (H2 rec) 1: with --human shm, record the human data the MPC used -> <out>_human.npz |
 | `--rec-plan` | 1 | 0 | (recplan 1124) 1: record the MPC plan up to 0.5 s ahead (steps npz plan_q, plan_t) |
-| `--scene-json` | main, main_nohuman: demo/main/scene_main_1.json; stop: demo/stop/scene_final.json | ~/effmass_mpc/goal1/live/... (old default) |  |
+| `--scene-json` | main, main_nohuman: demo/main/scene_main_1.json; stop: demo/stop/scene_final.json | \~/effmass_mpc/goal1/live/... (old default) |  |
 | `--warm-reset` | 1 | 1 | (real_prep3) 1: reset the solver state filter to the measured state (velocity 0) after the warm-up; 0 = off |
 
 ## 2. 시뮬 사본에만 있는 옵션 (12개)
