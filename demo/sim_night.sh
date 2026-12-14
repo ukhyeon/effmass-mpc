@@ -8,6 +8,7 @@
 # sim_night.sh - night 2026-12-08: copy of opt1208/shift/y1207/sim_one.sh WITHOUT the GPU lock (gpu_run.sh) and nice: night_runner.py
 # takes flock goal1/real_prep5/.gpu.lock + nice 19 + setsid timeout itself (session rule: one lock, held by the runner only).
 # Per-scene options (--sim-q0, --duration, ...) are passed as extra args; argparse keeps the last value.
+# Give joint lists as --sim-q0=<q> (with '='): argparse reads a value that starts with '-' as a new option.
 # sim_one.sh <out prefix> <human npz> <scene json> <uniform|effmass> <seed> <leg timeout s> [more sim options] - opt1207/headon (2026-12-07):
 # ONE lockstep run of the 11-25 sim copy goal1/real_prep5/stall/sim_diag.py (the tool of the 12-03 / 12-05 simulations) with the official
 # setting of today's real replays: PRESET real of night1122/harness/run_sim.sh + the .h1_choice MPC_EXTRA options + real_run.sh
@@ -32,7 +33,7 @@ PRE=(--k 1 --acc-clip 1 --warm-reset 1 --lim-ref cmd --lim-v 0.50 --hsel topk --
 RUN=(); [[ ${DRY_RUN:-0} == 1 ]] && RUN=(printf "%s\n")
 "${RUN[@]}" env EFFMASS_WS=1 RIR_DOMAIN_ID=77 RIR_LOCALHOST_ONLY=1 RIR_RMW=rmw_fastrtps_cpp RIR_FASTRTPS_PROFILE="" ROS_METHOD=min \
   ${EFFMASS_ROOT:-$HOME/effmass_mpc}/env_check/scripts/run_isaac_ros.sh $P5/stall/sim_diag.py --out "$OUT" "${PRE[@]}" \
-  --profile "$PROF" --scene-json "$SJ" --sim-human "$HN" --duration 31 --sim-q0 "$HOMEQ" \
+  --profile "$PROF" --scene-json "$SJ" --sim-human "$HN" --duration 31 --sim-q0="$HOMEQ" \
   --human shm --human-frame "$G/config/live_frame_rp5.yml" --rec-human 1 --mppi-seed "$SEED" \
   --human-base-exclude "$G/config/base_exclude.yaml" --human-shoulder 1 --rec-plan 1 --human-robot-exclude link0,link1 --human-mass-mode human \
   --human-method "$ME" "${KG[@]}" --human-eta-max 0.25 --human-other-d-base 0.10 --human-other-k-gain $OK \
